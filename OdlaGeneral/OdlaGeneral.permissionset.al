@@ -11,5 +11,6 @@ permissionset 50100 OdlaGeneral
         page "Item Attribute Map To Shpfy"=X,
         report "Synchronize Attributes Shpfy"=X,
         codeunit Odla_Utils=X,
-        codeunit "Create Vendor pricelist"=X;
+        codeunit "Create Vendor pricelist"=X,
+        report PostDropShipmentOrders=X;
 }

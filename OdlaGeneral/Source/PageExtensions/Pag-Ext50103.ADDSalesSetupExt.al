@@ -15,6 +15,10 @@ pageextension 50103 ADD_SalesSetup_Ext extends "Sales & Receivables Setup"
                 {
                     ApplicationArea = All;
                 }
+                field(WebbLocation;Rec.WebbLocation)
+                {
+                    ApplicationArea = All;
+                }
             }
         }
     }

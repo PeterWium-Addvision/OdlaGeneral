@@ -16,6 +16,14 @@ pageextension 50102 SalesOrder_Ext extends "Sales Order List"
                 Caption = 'Pick Exists', comment = 'DAN="Pluk er oprettet"';
                 Editable = false;
             }
+            field(errorMessage; Rec.ErrorMessage)
+            {
+                Style = Unfavorable;
+                StyleExpr = Rec.ErrorMessage <> '';
+                ApplicationArea = All;
+                Caption = 'Error Message', comment = 'DAN="Fejlbesked"';
+                Editable = false;
+            }
         }
     }
 

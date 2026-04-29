@@ -117,18 +117,18 @@ codeunit 50100 Odla_Utils
                 if SalesLine."Qty. to Ship" <> SalesLine."Quantity" then begin
 
                     if SalesHeader.Ship = true then begin
-                    Location.Get(SalesLine."Location Code");
-                    if Location.ISPickingLocation = false then
-                        if (SalesHeader."Shpfy Order Id" <> Bigint) then begin
-                            SalesLine.Validate("Qty. to Ship",SalesLine."Quantity");
-                            SalesLine.Validate("Qty. to Invoice" ,SalesLine."Quantity");
-                            SalesLine.Modify(true);
-                        end;
+                        Location.Get(SalesLine."Location Code");
+                        if Location.ISPickingLocation = false then
+                            if (SalesHeader."Shpfy Order Id" <> Bigint) then begin
+                                SalesLine.Validate("Qty. to Ship", SalesLine."Quantity");
+                                SalesLine.Validate("Qty. to Invoice", SalesLine."Quantity");
+                                SalesLine.Modify(true);
+                            end;
 
-                    if SalesHeader."Shipping Advice" = SalesHeader."Shipping Advice"::Complete then begin
-                        SalesHeader."Shipping Advice" := SalesHeader."Shipping Advice"::Partial;
-                        SalesHeader.Modify();
-                    end;
+                        if SalesHeader."Shipping Advice" = SalesHeader."Shipping Advice"::Complete then begin
+                            SalesHeader."Shipping Advice" := SalesHeader."Shipping Advice"::Partial;
+                            SalesHeader.Modify();
+                        end;
                     end;
                 end;
             until SalesLine.Next() = 0;
@@ -140,17 +140,29 @@ codeunit 50100 Odla_Utils
     var
         PickLine: Record "Warehouse Activity Line";
     begin
-        if SalesHeader."Shipping Advice" = SalesHeader."Shipping Advice"::Partial then begin
+        if SalesHeader.Invoice = true then begin
             PickLine.SetRange("Source No.", SalesHeader."No.");
             PickLine.SetRange("Source Type", Database::"Sales Line");
             PickLine.SetRange("Source Subtype", 1);
             PickLine.SetRange("Activity Type", PickLine."Activity Type"::"Invt. Pick");
-            if PickLine.FindSet() then
-                repeat
-                    PickLine.Delete(true);
-                until PickLine.Next() = 0;
+            if PickLine.Count() > 0 then begin
+                SalesHeader.ErrorMessage := 'Ordren skal behandles manuelt. Der ligger pluklinjer på ordren, som ikke er blevet behandlet.';
+                SalesHeader.Status := SalesHeader.Status::Open;
+                SalesHeader.Modify();
+            end
+
         end;
-        if SalesHeader.Delete(true) then;
+        // if SalesHeader."Shipping Advice" = SalesHeader."Shipping Advice"::Partial then begin
+        //     PickLine.SetRange("Source No.", SalesHeader."No.");
+        //     PickLine.SetRange("Source Type", Database::"Sales Line");
+        //     PickLine.SetRange("Source Subtype", 1);
+        //     PickLine.SetRange("Activity Type", PickLine."Activity Type"::"Invt. Pick");
+        //     if PickLine.FindSet() then
+        //         repeat
+        //             PickLine.Delete(true);
+        //         until PickLine.Next() = 0;
+        // end;
+        // if SalesHeader.Delete(true) then;
     end;
 
     [EventSubscriber(ObjectType::Report, report::"Create Invt Put-away/Pick/Mvmt", 'OnBeforeCheckWhseRequest', '', true, false)]
@@ -174,67 +186,58 @@ codeunit 50100 Odla_Utils
 
     local procedure CheckSalesLines(SalesHeader: Record "Sales Header"; var SalesLine: Record "Sales Line"; ShowError: Boolean) Result: Boolean
     var
+        SalesSetup: Record "Sales & Receivables Setup";
         CurrItemVariant: Record "Item Variant";
         SalesOrder: Page "Sales Order";
         Location: Record Location;
+        Item: Record Item;    
         QtyOutstandingBase: Decimal;
+        OnhandBase: Decimal;
+        TotalQtyToPick: Decimal;
         RecordNo: Integer;
         TotalNoOfRecords: Integer;
         GetSourceDocOutbound: Codeunit "Get Source Doc. Outbound";
     begin
-
         GetSourceDocOutbound.SetCalledFromCreateWarehouseShipmentReport(true);
-        Location.SetRange(ISPickingLocation, true);
-        if location.FindFirst() then begin
+        SalesSetup.Get();
+        if SalesSetup.WebbLocation <> SalesHeader."Location Code" then
+            exit(true);
+        Location.SetRange(Code, SalesHeader."Location Code");
+        if Location.FindFirst() then begin
             SalesLine.SetRange("Document Type", SalesHeader."Document Type");
             SalesLine.SetRange("Document No.", SalesHeader."No.");
             SalesLine.SetRange(Type, SalesLine.Type::Item);
             SalesLine.SetRange("Location Code", Location.Code);
             if SalesLine.FindSet() then begin
-                SetItemVariant(CurrItemVariant, SalesLine."No.", SalesLine."Variant Code");
-                TotalNoOfRecords := SalesLine.Count();
+                // SetItemVariant(CurrItemVariant, SalesLine."No.", SalesLine."Variant Code");
+                // TotalNoOfRecords := SalesLine.Count();
                 repeat
+                    Clear(Item);
+                    Item.Get(SalesLine."No.");
                     RecordNo += 1; // alle linjer
-
-                    if EqualItemVariant(CurrItemVariant, SalesLine."No.", SalesLine."Variant Code") then
-                        QtyOutstandingBase += SalesLine."Outstanding Qty. (Base)"
-                    else begin
-                        if GetSourceDocOutbound.CheckAvailability(
-                             CurrItemVariant, QtyOutstandingBase, SalesLine."Location Code",
-                             SalesOrder.Caption(), Database::"Sales Line", SalesHeader."Document Type".AsInteger(), SalesHeader."No.", ShowError)
-                        then
-                            exit(true);
-                        SetItemVariant(CurrItemVariant, SalesLine."No.", SalesLine."Variant Code");
-                        QtyOutstandingBase := SalesLine."Outstanding Qty. (Base)";
-                    end;
-                    if RecordNo = TotalNoOfRecords then begin
-                        // last record
-                        // if CheckSalesHeaderOnBeforeCheckAvailability(SalesHeader, SalesLine, ShowError, Result) then
-                        //     exit(Result);
-
-                        if GetSourceDocOutbound.CheckAvailability(
-                             CurrItemVariant, QtyOutstandingBase, SalesLine."Location Code",
-                             SalesOrder.Caption(), Database::"Sales Line", SalesHeader."Document Type".AsInteger(), SalesHeader."No.", ShowError)
-                        then
-                            exit(true);
-                    end;
+                    QtyOutstandingBase := SalesLine."Outstanding Qty. (Base)";
+                    Item.SetFilter("Location Filter",SalesLine."Location Code");
+                    Item.CalcFields("Inventory");
+                    OnhandBase := Item."Inventory";
+                    TotalQtyToPick := TotalQtyOnPickLines(SalesLine."No.", SalesLine."Location Code");
+                    if QtyOutstandingBase > OnhandBase - TotalQtyToPick then
+                        exit(true);
                 until SalesLine.Next() = 0;
-                // sorted by item
             end;
         end;
     end;
 
-    local procedure SetItemVariant(var CurrItemVariant: Record "Item Variant"; ItemNo: Code[20]; VariantCode: Code[10])
+    procedure TotalQtyOnPickLines(ItemNo: Code[20]; LocationCode: Code[10]) TotalQtyToPick: Decimal
+    var
+        PickLine: Record "Warehouse Activity Line";
     begin
-        CurrItemVariant."Item No." := ItemNo;
-        CurrItemVariant.Code := VariantCode;
+        PickLine.SetRange("Item No.", ItemNo);
+        PickLine.SetRange("Location Code", LocationCode);
+        PickLine.SetRange("Activity Type", PickLine."Activity Type"::"Invt. Pick");
+        if PickLine.FindSet() then begin
+            repeat
+                TotalQtyToPick += PickLine."Qty. Outstanding (Base)";
+            until PickLine.Next() = 0;
+        end;
     end;
-
-    local procedure EqualItemVariant(CurrItemVariant: Record "Item Variant"; ItemNo: Code[20]; VariantCode: Code[10]): Boolean
-    begin
-        exit((CurrItemVariant."Item No." = ItemNo) and (CurrItemVariant.Code = VariantCode));
-    end;
-
-
-
 }

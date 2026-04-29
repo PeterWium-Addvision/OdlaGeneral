@@ -16,5 +16,10 @@ tableextension 50100 SalesHeader_ADD extends "Sales Header"
                                                         "Source Subtype" = CONST(1),
                                                         "Activity Type" = CONST(5)));
         }
+        field(50101; ErrorMessage; Text[250])
+        {
+            Caption = 'Error Message', comment = 'DAN="Fejlbesked"';
+            DataClassification = ToBeClassified;
+        }
     }
 }

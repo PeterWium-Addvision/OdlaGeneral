@@ -9,9 +9,10 @@ using Microsoft.Sales.Setup;
 report 50101 PostDropShipmentOrders
 {
     ApplicationArea = All;
-    Caption = 'PostDropShipmentOrders';
+    Caption = 'PostDropShipmentOrders', Comment = 'DAN="Bogføring af rene drop shipment ordrer"';
     UsageCategory = Tasks;
     ProcessingOnly = true;
+
     dataset
     {
         dataitem(SalesHeader; "Sales Header")
