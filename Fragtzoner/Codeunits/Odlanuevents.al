@@ -1,7 +1,19 @@
 codeunit 50200 "Odlanu events"
 {
 
-
+    trigger OnRun()
+    var
+        WhseActHeader: Record "Warehouse Activity Header";
+        WhseActHeader2: Record "Warehouse Activity Header";
+    begin
+        // WhseActHeader.SetRange(Type, WhseActHeader.Type::"Invt. Pick");
+        // WhseActHeader.SetFilter("Source No.",'125164..');
+        // if WhseActHeader.FindSet() then
+        //     repeat
+        //         WhseActHeader2.Get(WhseActHeader.Type, WhseActHeader."No.");
+        //         WhseActHeader2.Delete(true);
+        //     until WhseActHeader.Next() = 0;
+    end;
 
     [EventSubscriber(ObjectType::Codeunit, Codeunit::"Create Inventory Pick/Movement", 'OnAfterAutoCreatePickOrMove', '', false, false)]
     local procedure OnAfterAutoCreatePickOrMove(var WarehouseRequest: Record "Warehouse Request"; LineCreated: Boolean; var WarehouseActivityHeader: Record "Warehouse Activity Header"; Location: Record Location; HideDialog: Boolean)
