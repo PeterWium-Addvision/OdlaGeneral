@@ -148,7 +148,7 @@ codeunit 50100 Odla_Utils
             if PickLine.Count() > 0 then begin
                 SalesHeader.ErrorMessage := 'Ordren skal behandles manuelt. Der ligger pluklinjer på ordren, som ikke er blevet behandlet.';
                 SalesHeader.Status := SalesHeader.Status::Open;
-                SalesHeader.Modify();
+                IF SalesHeader.Modify() then;
             end
 
         end;
