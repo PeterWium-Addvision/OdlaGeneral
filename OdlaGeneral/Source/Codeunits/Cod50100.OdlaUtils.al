@@ -220,7 +220,7 @@ codeunit 50100 Odla_Utils
                     Item.CalcFields("Inventory");
                     OnhandBase := Item."Inventory";
                     TotalQtyToPick := TotalQtyOnPickLines(SalesLine."No.", SalesLine."Location Code");
-                    if QtyOutstandingBase > OnhandBase - TotalQtyToPick then
+                    if QtyOutstandingBase >= OnhandBase - TotalQtyToPick then
                         exit(true);
                 until SalesLine.Next() = 0;
             end;
